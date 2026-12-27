@@ -10,6 +10,7 @@ from log_manager import (
     save_prediction_log,
     update_prediction_result,
     prediction_exists_for_date,
+    get_prediction_stock_codes_for_date,
     shift_untraded_prediction_dates,
 )
 
@@ -112,7 +113,8 @@ def get_next_trade_date(
 # ==========================
 
 def run_daily_prediction(
-    target_date=None
+    target_date=None,
+    stock_ids=None,
 ):
 
     """
@@ -145,10 +147,25 @@ def run_daily_prediction(
     )
 
     # ==========================
+    # 決定本輪要跑哪些股票
+    # ==========================
+
+    stocks_to_run = (
+        HOT_STOCKS
+        if stock_ids is None
+        else list(stock_ids)
+    )
+
+    print(
+        f"[INFO] 本輪股票數："
+        f"{len(stocks_to_run)}"
+    )
+
+    # ==========================
     # 逐檔預測
     # ==========================
 
-    for stock_id in HOT_STOCKS:
+    for stock_id in stocks_to_run:
 
         # 每一檔股票重新初始化
         # 避免保留上一檔股票的參考
@@ -284,62 +301,81 @@ def run_daily_prediction(
 # ==========================
 
 def recover_missing_prediction():
-
-    now = taipei_now()
-
-    # ==========================
-    # 取得應預測的下一交易日
-    # ==========================
-
     target_date = get_next_trade_date()
 
     print(
-        f"[CHECK] 檢查是否需要補預測："
-        f"{target_date}"
+        f"[CHECK] 檢查預測完整性：{target_date}"
     )
 
-    # ==========================
-    # 已存在預測
-    # ==========================
-
-    if prediction_exists_for_date(
-        target_date
-    ):
-
-        print(
-            f"[OK] {target_date} "
-            f"已有預測紀錄，不需補跑"
+    existing_codes = set(
+        get_prediction_stock_codes_for_date(
+            target_date
         )
+    )
 
-        return
+    missing_stocks = [
+        stock_id
+        for stock_id in HOT_STOCKS
+        if stock_id not in existing_codes
+    ]
 
-    # ==========================
-    # 找不到 → 補跑
-    # ==========================
+    completed_count = len(HOT_STOCKS) - len(missing_stocks)
 
     print(
-        f"[WARN] {target_date} "
-        f"尚無預測紀錄，開始補跑"
+        f"[INFO] {target_date} 預測完成度："
+        f"{completed_count}/{len(HOT_STOCKS)}"
+    )
+
+    if not missing_stocks:
+        print(
+            f"[OK] {target_date} 全部 "
+            f"{len(HOT_STOCKS)} 支已完成，不需補跑"
+        )
+        return
+
+    print(
+        f"[WARN] {target_date} 缺少 "
+        f"{len(missing_stocks)} 支："
+        f"{', '.join(missing_stocks)}"
     )
 
     try:
-
         run_daily_prediction(
-            target_date=target_date
+            target_date=target_date,
+            stock_ids=missing_stocks,
         )
+
+        final_codes = set(
+            get_prediction_stock_codes_for_date(
+                target_date
+            )
+        )
+
+        still_missing = [
+            stock_id
+            for stock_id in HOT_STOCKS
+            if stock_id not in final_codes
+        ]
+
+        final_completed = len(HOT_STOCKS) - len(still_missing)
+
+        if still_missing:
+            print(
+                f"[WARN] {target_date} 補跑後完成度："
+                f"{final_completed}/{len(HOT_STOCKS)}，"
+                f"仍缺：{', '.join(still_missing)}"
+            )
+        else:
+            print(
+                f"[OK] {target_date} 補跑完成："
+                f"{len(HOT_STOCKS)}/{len(HOT_STOCKS)}"
+            )
 
     except ValueError as e:
-
-        print(
-            f"[WARN] 補預測略過：{e}"
-        )
+        print(f"[WARN] 補預測略過：{e}")
 
     except Exception as e:
-
-        print(
-            f"[ERROR] 補預測失敗：{e}"
-        )
-
+        print(f"[ERROR] 補預測失敗：{e}")
         traceback.print_exc()
 
 

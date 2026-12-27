@@ -1080,6 +1080,37 @@ def prediction_exists_for_date_from_db(
 
 
 
+
+# ==================================================
+# 取得指定日期已存在的股票代號
+# ==================================================
+def get_prediction_stock_codes_for_date_from_db(
+    predict_date: str
+) -> list[str]:
+    """取得指定預測日期已存在於 SQLite 的股票代號。"""
+    predict_date = normalize_date(predict_date)
+    db = SessionLocal()
+    try:
+        rows = (
+            db.query(Prediction.stock_code)
+            .filter(Prediction.predict_date == predict_date)
+            .all()
+        )
+        return [
+            str(row[0]).strip()
+            for row in rows
+            if row[0] is not None
+        ]
+    except Exception as e:
+        print(
+            "[ERROR] SQLite 指定日期股票清單讀取失敗："
+            f"{predict_date}，原因：{e}"
+        )
+        return []
+    finally:
+        db.close()
+
+
 def get_accuracy_chart_data_from_db() -> dict:
     """
     從 SQLite 計算最近 30 個交易日的每日準確率。

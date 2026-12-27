@@ -22,3 +22,29 @@ prediction.db
 # Logs
 logs/
 *.log
+# Environment
+.env.*
+!.env.example
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Database backups
+prediction_backup_*.db
+prediction.db-wal
+prediction.db-shm
+prediction.db-journal
+
+# Model research
+benchmark_results/
+catboost_info/
+
+# Market cache
+data/daily_market_summaries.json
+data/sector_strength.json
+
+
+# Backup files
+*.bak

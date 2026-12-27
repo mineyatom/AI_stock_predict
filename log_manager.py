@@ -1,4 +1,4 @@
-﻿import os
+import os
 import pandas as pd
 from FinMind.data import DataLoader
 
@@ -21,6 +21,7 @@ from prediction_repository import (
     get_unvalidated_predictions_from_db,
     get_latest_prediction_from_db,
     prediction_exists_for_date_from_db,
+    get_prediction_stock_codes_for_date_from_db,
     get_accuracy_chart_data_from_db,
 )
 LOG_FILE = "prediction_log.csv"
@@ -861,6 +862,16 @@ def get_high_confidence_accuracy(
         }  
     
       
+
+def get_prediction_stock_codes_for_date(
+    predict_date
+):
+    """取得指定日期已存在的股票代號，供 Scheduler 完整性檢查。"""
+    return get_prediction_stock_codes_for_date_from_db(
+        predict_date
+    )
+
+
 def prediction_exists_for_date(
     predict_date
 ):
