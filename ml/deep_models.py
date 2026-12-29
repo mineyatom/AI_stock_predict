@@ -1,4 +1,5 @@
-"""Three independent small DL classifiers for binary next-session direction."""
+"""Independent small DL classifiers for binary next-session direction."""
+import math
 import numpy as np
 import torch
 from torch import nn
@@ -6,7 +7,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from sklearn.preprocessing import StandardScaler
 from time import perf_counter
 
-DL_NAMES = ("lstm", "gru", "tcn")
+from .model_factory import DL_NAMES
 
 class RecurrentClassifier(nn.Module):
     def __init__(self, name, features, hidden=32):
@@ -51,11 +52,46 @@ class TCNClassifier(nn.Module):
     def forward(self, x):
         return self.head(self.blocks(x.transpose(1, 2))[:, :, -1]).squeeze(-1)
 
+class TransformerClassifier(nn.Module):
+    """Lightweight encoder for an entirely observed historical sequence."""
+    def __init__(self, features, width=32, heads=4):
+        super().__init__()
+        if width % 2 or width % heads:
+            raise ValueError("width must be even and divisible by heads")
+        self.width = width
+        self.project = nn.Linear(features, width)
+        layer = nn.TransformerEncoderLayer(
+            d_model=width, nhead=heads, dim_feedforward=64,
+            dropout=0.2, activation="gelu", batch_first=True
+        )
+        self.encoder = nn.TransformerEncoder(
+            layer, num_layers=1, norm=nn.LayerNorm(width),
+            enable_nested_tensor=False
+        )
+        self.head = nn.Sequential(nn.Dropout(0.2), nn.Linear(width, 1))
+
+    def forward(self, x):
+        x = self.project(x)
+        # Sinusoidal time-order encoding; supports arbitrary window lengths.
+        positions = torch.arange(x.shape[1], device=x.device, dtype=x.dtype).unsqueeze(1)
+        frequencies = torch.exp(
+            torch.arange(0, self.width, 2, device=x.device, dtype=x.dtype)
+            * (-math.log(10000.0) / self.width)
+        )
+        angles = positions * frequencies
+        encoding = torch.stack((angles.sin(), angles.cos()), dim=-1).flatten(-2)
+        # No future row is present in this window. All tokens are available
+        # at the decision cutoff; only the last encoded token is classified.
+        encoded = self.encoder(x + encoding.unsqueeze(0))
+        return self.head(encoded[:, -1, :]).squeeze(-1)
+
 def create_deep_model(name, features):
     if name in ("lstm", "gru"):
         return RecurrentClassifier(name, features)
     if name == "tcn":
         return TCNClassifier(features)
+    if name == "transformer":
+        return TransformerClassifier(features)
     raise ValueError(f"Invalid DL model: {name}")
 
 def predict_deep(name, X, y, latest, epochs=15, batch_size=64, device="auto", seed=42):

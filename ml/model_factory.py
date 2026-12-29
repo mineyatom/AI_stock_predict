@@ -11,6 +11,8 @@ FEATURES = (
 
 
 MODEL_NAMES = ("xgboost", "lightgbm", "catboost", "random_forest", "logistic_regression", "svm")
+DL_NAMES = ("lstm", "gru", "tcn", "transformer")
+ALL_MODEL_NAMES = (*MODEL_NAMES, *DL_NAMES)
 
 
 def create_model(name):

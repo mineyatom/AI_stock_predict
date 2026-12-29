@@ -1,7 +1,4 @@
-"""Unified ML/DL benchmark: audited data, common chronological folds, SQLite.
-Run from the project root: python -m experiments.benchmark.
-Does not import the legacy model_trial/benchmark scripts or modify production.
-"""
+
 import argparse
 import json
 import sqlite3
@@ -12,10 +9,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (accuracy_score, precision_score, recall_score,
                              f1_score, brier_score_loss, log_loss, confusion_matrix)
-from ml.model_factory import FEATURES, MODEL_NAMES, predict_one
+from ml.model_factory import FEATURES, MODEL_NAMES, DL_NAMES, ALL_MODEL_NAMES, predict_one
 from ml.sequence_pipeline import read_audit, prepare_trial
-
-DL_NAMES = ("lstm", "gru", "tcn")
 
 US = {"NVDA": "NVDA", "SOX": "^SOX", "QQQ": "QQQ"}
 INST = ["Foreign_Investor", "Investment_Trust", "Dealer_self", "Dealer_Hedging"]
@@ -260,13 +255,13 @@ def main():
     parser.add_argument("--window", type=int, default=30)
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
-    parser.add_argument("--model", choices=["all", "ml", "dl", *MODEL_NAMES, *DL_NAMES], default="all")
+    parser.add_argument("--model", choices=["all", "ml", "dl", *ALL_MODEL_NAMES], default="all")
     args = parser.parse_args()
     stock = args.stock.split(".")[0]
     if (not stock.isalnum() or args.test_days < 1 or args.min_train < 60
             or args.window < 2 or args.epochs < 1 or (args.audit_only and args.from_audit)):
         parser.error("Invalid argument combination.")
-    names = {"all": (*MODEL_NAMES, *DL_NAMES), "ml": MODEL_NAMES,
+    names = {"all": ALL_MODEL_NAMES, "ml": MODEL_NAMES,
              "dl": DL_NAMES}.get(args.model, (args.model,))
     if args.from_audit:
         source = args.from_audit.resolve()
