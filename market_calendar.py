@@ -7,6 +7,21 @@ from taiwan_holidays.taiwan_calendar import TaiwanCalendar
 
 calendar = TaiwanCalendar()
 
+# 2027 年（民國 116 年）證交所公告之集中市場預定休市日。
+# https://www.twse.com.tw/zh/trading/holiday.html
+# 每年須核對並更新；臨時休市仍須依實際市場資料確認。
+TWSE_CALENDAR_SOURCE = "https://www.twse.com.tw/zh/trading/holiday.html"
+TWSE_CLOSED_2027 = frozenset({
+    "2027-01-01",
+    *(f"2027-02-{day:02d}" for day in range(2, 11)),
+    "2027-02-28", "2027-03-01",
+    "2027-04-04", "2027-04-05", "2027-04-06",
+    "2027-04-30", "2027-05-01", "2027-06-09",
+    "2027-09-15", "2027-09-28",
+    "2027-10-10", "2027-10-11", "2027-10-25",
+    "2027-12-24", "2027-12-25", "2027-12-31",
+})
+
 
 def get_market_data_status(
     date_value: datetime | str,
@@ -72,21 +87,23 @@ def is_scheduled_trade_day(date_value: datetime | str) -> bool:
     else:
         date_obj = date_value
 
+    date_str = date_obj.strftime("%Y-%m-%d")
+
+    # 未取得新年度官方開休市表時，不猜測未來的交易日。
+    if date_obj.year >= 2028:
+        raise ValueError(f"尚未更新 {date_obj.year} 年證交所交易日曆")
+
     if date_obj.weekday() >= 5:
         return False
 
-    date_str = date_obj.strftime("%Y-%m-%d")
+    if date_obj.year == 2027:
+        return date_str not in TWSE_CLOSED_2027
 
+    # 舊年度沿用原有套件，但資料不足時不再預設為交易日。
     try:
-        if calendar.is_holiday(date_str):
-            return False
+        return not calendar.is_holiday(date_str)
     except ValueError as e:
-        print(
-            f"[WARN] taiwan_holidays 無 {date_str} 資料，"
-            f"暫按一般工作日處理：{e}"
-        )
-
-    return True
+        raise ValueError(f"無法確認 {date_str} 是否為交易日：{e}") from e
 
 
 def get_next_trade_day(
